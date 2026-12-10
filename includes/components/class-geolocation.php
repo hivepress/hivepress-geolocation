@@ -62,7 +62,7 @@ final class Geolocation extends Component {
 			add_filter( 'hivepress/v1/forms/' . $model . '_sort', [ $this, 'alter_sort_form' ], 200 );
 
 			// Set search query.
-			add_action( 'hivepress/v1/models/' . $model . '/search', [ $this, 'set_search_query' ] );
+			add_action( 'hivepress/v1/models/' . $model . '/search', [ $this, 'set_search_query' ], 10, 3 );
 
 			// Alter templates.
 			add_filter( 'hivepress/v1/templates/' . $model . '_view_block', [ $this, 'alter_model_view_block' ], 10, 2 );
@@ -567,8 +567,53 @@ final class Geolocation extends Component {
 	 * Sets search query.
 	 *
 	 * @param WP_Query $query Query object.
+	 * @param array    $fields Search fields.
+	 * @param array    $params Search parameters.
 	 */
-	public function set_search_query( $query ) {
+	public function set_search_query( $query, $fields = [], $params = null ) {
+
+		// @deprecated since core version 1.8.5.
+		if ( ! is_array( $params ) ) {
+			$params = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reads the search query values, nothing is saved.
+		}
+
+		// Get radius.
+		$radius = absint( hp\get_array_value( $params, '_radius' ) );
+
+		if ( get_option( 'hp_geolocation_allow_radius' ) && $radius >= 1 && $radius <= get_option( 'hp_geolocation_max_radius', 100 ) && isset( $fields['latitude'], $fields['longitude'] ) ) {
+			if ( get_option( 'hp_geolocation_use_miles' ) ) {
+				$radius *= 1.60934;
+			}
+
+			if ( $fields['latitude']->get_arg( 'radius' ) !== $radius ) {
+
+				// Get coordinate fields.
+				$coordinate_fields = [];
+
+				foreach ( [ 'latitude', 'longitude' ] as $field_name ) {
+					$field       = $fields[ $field_name ];
+					$field_class = get_class( $field );
+
+					$coordinate_fields[ $field_name ] = ( new $field_class( array_merge( $field->get_args(), [ 'radius' => $radius ] ) ) )->set_value( $field->get_value() );
+				}
+
+				// Get meta query.
+				$meta_query = array_filter( (array) $query->get( 'meta_query' ) );
+
+				// Set coordinate filters.
+				$query->set( 'meta_query', array_merge( $meta_query, hivepress()->attribute->get_query_args( $coordinate_fields )['meta_query'] ) );
+			}
+		}
+
+		// Set sort coordinates.
+		if ( get_option( 'hp_geolocation_enable_sorting', true ) && ( $query->is_main_query() || $query->get( 'hp_archive' ) ) && empty( $params['_sort'] ) && ! empty( $params['location'] ) && empty( $params['_region'] ) ) {
+			$latitude  = round( floatval( hp\get_array_value( $params, 'latitude' ) ), 6 );
+			$longitude = round( floatval( hp\get_array_value( $params, 'longitude' ) ), 6 );
+
+			if ( $latitude >= -90 && $latitude <= 90 && $longitude >= -180 && $longitude <= 180 ) {
+				$query->set( 'hp_sort_coordinates', [ $latitude, $longitude ] );
+			}
+		}
 
 		// Check settings.
 		if ( ! get_option( 'hp_geolocation_generate_regions' ) ) {
@@ -576,7 +621,7 @@ final class Geolocation extends Component {
 		}
 
 		// Get region code.
-		$region_code = sanitize_text_field( hp\get_array_value( $_GET, '_region' ) );
+		$region_code = sanitize_text_field( hp\get_array_value( $params, '_region' ) );
 
 		if ( ! $region_code ) {
 			return;
@@ -631,28 +676,14 @@ final class Geolocation extends Component {
 	public function set_search_order( $orderby, $query ) {
 		global $wpdb;
 
-		// Check settings.
-		if ( ! get_option( 'hp_geolocation_enable_sorting', true ) ) {
-			return $orderby;
-		}
-
-		// Check query.
-		if ( ! $query->is_main_query() || ! $query->is_search() || ! in_array( $query->get( 'post_type' ), hp\prefix( $this->models ) ) ) {
-			return $orderby;
-		}
-
-		// Check parameters.
-		if ( ! empty( $_GET['_sort'] ) || empty( $_GET['location'] ) || ! empty( $_GET['_region'] ) ) {
-			return $orderby;
-		}
-
 		// Get coordinates.
-		$latitude  = round( floatval( hp\get_array_value( $_GET, 'latitude' ) ), 6 );
-		$longitude = round( floatval( hp\get_array_value( $_GET, 'longitude' ) ), 6 );
+		$coordinates = $query->get( 'hp_sort_coordinates' );
 
-		if ( $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180 ) {
+		if ( ! is_array( $coordinates ) ) {
 			return $orderby;
 		}
+
+		list($latitude, $longitude) = $coordinates;
 
 		// Get table aliases.
 		$aliases = [];
