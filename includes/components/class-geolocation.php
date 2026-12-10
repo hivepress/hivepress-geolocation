@@ -235,6 +235,10 @@ final class Geolocation extends Component {
 					'meta_box_cb'        => false,
 					'rewrite'            => [ 'slug' => $model . '-region' ],
 
+					'capabilities'       => [
+						'assign_terms' => 'edit_others_posts',
+					],
+
 					'labels'             => [
 						'name'          => esc_html__( 'Regions', 'hivepress-geolocation' ),
 						'singular_name' => esc_html__( 'Region', 'hivepress-geolocation' ),
