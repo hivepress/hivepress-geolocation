@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HivePress Geolocation
  * Description: Allow users to search listings by location.
- * Requires at least: 5.0
+ * Requires at least: 5.7
  * Requires PHP: 7.4
  * Version: 1.3.11
  * Author: HivePress
