@@ -90,6 +90,26 @@ final class Geolocation extends Component {
 	}
 
 	/**
+	 * Gets search radius.
+	 *
+	 * @param array $params Search parameters.
+	 * @return int|null
+	 */
+	protected function get_search_radius( $params ) {
+		$radius = null;
+
+		if ( get_option( 'hp_geolocation_allow_radius' ) ) {
+			$value = absint( hp\get_array_value( $params, '_radius' ) );
+
+			if ( $value >= 1 && $value <= get_option( 'hp_geolocation_max_radius', 100 ) ) {
+				$radius = $value;
+			}
+		}
+
+		return $radius;
+	}
+
+	/**
 	 * Gets region types.
 	 *
 	 * @return array
@@ -578,9 +598,9 @@ final class Geolocation extends Component {
 		}
 
 		// Get radius.
-		$radius = absint( hp\get_array_value( $params, '_radius' ) );
+		$radius = $this->get_search_radius( $params );
 
-		if ( get_option( 'hp_geolocation_allow_radius' ) && $radius >= 1 && $radius <= get_option( 'hp_geolocation_max_radius', 100 ) && isset( $fields['latitude'], $fields['longitude'] ) ) {
+		if ( $radius && isset( $fields['latitude'], $fields['longitude'] ) ) {
 			if ( get_option( 'hp_geolocation_use_miles' ) ) {
 				$radius *= 1.60934;
 			}
@@ -715,12 +735,12 @@ final class Geolocation extends Component {
 	 * @return string
 	 */
 	public function set_search_radius( $value ) {
-		if ( get_option( 'hp_geolocation_allow_radius' ) ) {
-			$radius = absint( hp\get_array_value( $_GET, '_radius' ) );
 
-			if ( $radius >= 1 && $radius <= get_option( 'hp_geolocation_max_radius', 100 ) ) {
-				$value = $radius;
-			}
+		// Get radius.
+		$radius = $this->get_search_radius( $_GET );
+
+		if ( $radius ) {
+			$value = $radius;
 		}
 
 		return $value;
