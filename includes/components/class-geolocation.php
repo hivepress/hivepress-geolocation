@@ -62,7 +62,7 @@ final class Geolocation extends Component {
 			add_filter( 'hivepress/v1/forms/' . $model . '_sort', [ $this, 'alter_sort_form' ], 200 );
 
 			// Set search query.
-			add_action( 'hivepress/v1/models/' . $model . '/search', [ $this, 'set_search_query' ] );
+			add_action( 'hivepress/v1/models/' . $model . '/search', [ $this, 'set_search_query' ], 10, 3 );
 
 			// Alter templates.
 			add_filter( 'hivepress/v1/templates/' . $model . '_view_block', [ $this, 'alter_model_view_block' ], 10, 2 );
@@ -87,6 +87,26 @@ final class Geolocation extends Component {
 		}
 
 		parent::__construct( $args );
+	}
+
+	/**
+	 * Gets search radius.
+	 *
+	 * @param array $params Search parameters.
+	 * @return int|null
+	 */
+	protected function get_search_radius( $params ) {
+		$radius = null;
+
+		if ( get_option( 'hp_geolocation_allow_radius' ) ) {
+			$value = absint( hp\get_array_value( $params, '_radius' ) );
+
+			if ( $value >= 1 && $value <= get_option( 'hp_geolocation_max_radius', 100 ) ) {
+				$radius = $value;
+			}
+		}
+
+		return $radius;
 	}
 
 	/**
@@ -234,6 +254,10 @@ final class Geolocation extends Component {
 					'show_in_quick_edit' => false,
 					'meta_box_cb'        => false,
 					'rewrite'            => [ 'slug' => $model . '-region' ],
+
+					'capabilities'       => [
+						'assign_terms' => 'edit_others_posts',
+					],
 
 					'labels'             => [
 						'name'          => esc_html__( 'Regions', 'hivepress-geolocation' ),
@@ -489,18 +513,21 @@ final class Geolocation extends Component {
 			$settings['geolocation']['sections']['restrictions']['fields']['geolocation_models']['options']['request'] = hivepress()->translator->get_string( 'requests' );
 		}
 
-		if ( get_option( 'hp_installed_time' ) > strtotime( '2025-10-15' ) ) {
+		// Get installation time.
+		$installed_time = absint( get_option( 'hp_installed_time' ) );
+
+		if ( ! $installed_time || $installed_time > strtotime( '2025-10-15' ) ) {
 			$settings['geolocation']['sections']['restrictions']['fields']['geolocation_generate_regions']['default'] = true;
 		}
 
-		if ( get_option( 'hp_installed_time' ) < strtotime( '2025-10-05' ) ) {
+		if ( $installed_time && $installed_time < strtotime( '2025-10-05' ) ) {
 			$settings['integrations']['sections']['gmaps']['fields']['gmaps_use_legacy_api']['default'] = true;
 		}
 
 		if ( isset( $settings['listings']['sections']['display']['fields']['listing_related_criteria'] ) ) {
 			$settings['listings']['sections']['display']['fields']['listing_related_criteria']['options']['location'] = esc_html__( 'Location', 'hivepress-geolocation' );
 
-			if ( get_option( 'hp_installed_time' ) < strtotime( '2025-10-15' ) ) {
+			if ( $installed_time && $installed_time < strtotime( '2025-10-15' ) ) {
 				$settings['listings']['sections']['display']['fields']['listing_related_criteria']['default'][] = 'location';
 			}
 		}
@@ -563,8 +590,53 @@ final class Geolocation extends Component {
 	 * Sets search query.
 	 *
 	 * @param WP_Query $query Query object.
+	 * @param array    $fields Search fields.
+	 * @param array    $params Search parameters.
 	 */
-	public function set_search_query( $query ) {
+	public function set_search_query( $query, $fields = [], $params = null ) {
+
+		// @deprecated since core version 1.8.5.
+		if ( ! is_array( $params ) ) {
+			$params = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reads the search query values, nothing is saved.
+		}
+
+		// Get radius.
+		$radius = $this->get_search_radius( $params );
+
+		if ( $radius && isset( $fields['latitude'], $fields['longitude'] ) ) {
+			if ( get_option( 'hp_geolocation_use_miles' ) ) {
+				$radius *= 1.60934;
+			}
+
+			if ( $fields['latitude']->get_arg( 'radius' ) !== $radius ) {
+
+				// Get coordinate fields.
+				$coordinate_fields = [];
+
+				foreach ( [ 'latitude', 'longitude' ] as $field_name ) {
+					$field       = $fields[ $field_name ];
+					$field_class = get_class( $field );
+
+					$coordinate_fields[ $field_name ] = ( new $field_class( array_merge( $field->get_args(), [ 'radius' => $radius ] ) ) )->set_value( $field->get_value() );
+				}
+
+				// Get meta query.
+				$meta_query = array_filter( (array) $query->get( 'meta_query' ) );
+
+				// Set coordinate filters.
+				$query->set( 'meta_query', array_merge( $meta_query, hivepress()->attribute->get_query_args( $coordinate_fields )['meta_query'] ) );
+			}
+		}
+
+		// Set sort coordinates.
+		if ( get_option( 'hp_geolocation_enable_sorting', true ) && ( $query->is_main_query() || $query->get( 'hp_archive' ) ) && empty( $params['_sort'] ) && ! empty( $params['location'] ) && empty( $params['_region'] ) ) {
+			$latitude  = round( floatval( hp\get_array_value( $params, 'latitude' ) ), 6 );
+			$longitude = round( floatval( hp\get_array_value( $params, 'longitude' ) ), 6 );
+
+			if ( $latitude >= -90 && $latitude <= 90 && $longitude >= -180 && $longitude <= 180 ) {
+				$query->set( 'hp_sort_coordinates', [ $latitude, $longitude ] );
+			}
+		}
 
 		// Check settings.
 		if ( ! get_option( 'hp_geolocation_generate_regions' ) ) {
@@ -572,7 +644,7 @@ final class Geolocation extends Component {
 		}
 
 		// Get region code.
-		$region_code = sanitize_text_field( hp\get_array_value( $_GET, '_region' ) );
+		$region_code = sanitize_text_field( hp\get_array_value( $params, '_region' ) );
 
 		if ( ! $region_code ) {
 			return;
@@ -627,28 +699,14 @@ final class Geolocation extends Component {
 	public function set_search_order( $orderby, $query ) {
 		global $wpdb;
 
-		// Check settings.
-		if ( ! get_option( 'hp_geolocation_enable_sorting', true ) ) {
-			return $orderby;
-		}
-
-		// Check query.
-		if ( ! $query->is_main_query() || ! $query->is_search() || ! in_array( $query->get( 'post_type' ), hp\prefix( $this->models ) ) ) {
-			return $orderby;
-		}
-
-		// Check parameters.
-		if ( ! empty( $_GET['_sort'] ) || empty( $_GET['location'] ) || ! empty( $_GET['_region'] ) ) {
-			return $orderby;
-		}
-
 		// Get coordinates.
-		$latitude  = round( floatval( hp\get_array_value( $_GET, 'latitude' ) ), 6 );
-		$longitude = round( floatval( hp\get_array_value( $_GET, 'longitude' ) ), 6 );
+		$coordinates = $query->get( 'hp_sort_coordinates' );
 
-		if ( $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180 ) {
+		if ( ! is_array( $coordinates ) ) {
 			return $orderby;
 		}
+
+		list($latitude, $longitude) = $coordinates;
 
 		// Get table aliases.
 		$aliases = [];
@@ -680,12 +738,12 @@ final class Geolocation extends Component {
 	 * @return string
 	 */
 	public function set_search_radius( $value ) {
-		if ( get_option( 'hp_geolocation_allow_radius' ) ) {
-			$radius = absint( hp\get_array_value( $_GET, '_radius' ) );
 
-			if ( $radius >= 1 && $radius <= get_option( 'hp_geolocation_max_radius', 100 ) ) {
-				$value = $radius;
-			}
+		// Get radius.
+		$radius = $this->get_search_radius( $_GET );
+
+		if ( $radius ) {
+			$value = $radius;
 		}
 
 		return $value;

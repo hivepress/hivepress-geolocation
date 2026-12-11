@@ -1,8 +1,8 @@
 === HivePress Geolocation ===
 Contributors: hivepress
 Tags: hivepress, geolocation, directory, listings, classifieds
-Requires at least: 5.0
-Tested up to: 7.1
+Requires at least: 5.7
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.3.11
 License: GPLv3
@@ -14,7 +14,7 @@ Allow users to search listings by location.
 
 HivePress Geolocation is an extension for [HivePress](https://wordpress.org/plugins/hivepress/) plugin. It allows users to search listings by location.
 
-[Demo](https://listinghive.hivepress.io/) | [Docs](https://help.hivepress.io/) | [Support](https://community.hivepress.io/)
+[Demo](https://listinghive.hivepress.io/) | [Docs](https://docs.hivepress.io/extensions/geolocation/) | [Support](https://community.hivepress.io/)
 
 == Changelog ==
 
