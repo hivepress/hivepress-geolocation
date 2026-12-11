@@ -513,18 +513,21 @@ final class Geolocation extends Component {
 			$settings['geolocation']['sections']['restrictions']['fields']['geolocation_models']['options']['request'] = hivepress()->translator->get_string( 'requests' );
 		}
 
-		if ( get_option( 'hp_installed_time' ) > strtotime( '2025-10-15' ) ) {
+		// Get installation time.
+		$installed_time = absint( get_option( 'hp_installed_time' ) );
+
+		if ( ! $installed_time || $installed_time > strtotime( '2025-10-15' ) ) {
 			$settings['geolocation']['sections']['restrictions']['fields']['geolocation_generate_regions']['default'] = true;
 		}
 
-		if ( get_option( 'hp_installed_time' ) < strtotime( '2025-10-05' ) ) {
+		if ( $installed_time && $installed_time < strtotime( '2025-10-05' ) ) {
 			$settings['integrations']['sections']['gmaps']['fields']['gmaps_use_legacy_api']['default'] = true;
 		}
 
 		if ( isset( $settings['listings']['sections']['display']['fields']['listing_related_criteria'] ) ) {
 			$settings['listings']['sections']['display']['fields']['listing_related_criteria']['options']['location'] = esc_html__( 'Location', 'hivepress-geolocation' );
 
-			if ( get_option( 'hp_installed_time' ) < strtotime( '2025-10-15' ) ) {
+			if ( $installed_time && $installed_time < strtotime( '2025-10-15' ) ) {
 				$settings['listings']['sections']['display']['fields']['listing_related_criteria']['default'][] = 'location';
 			}
 		}
