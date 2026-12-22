@@ -130,10 +130,18 @@ class Listing_Map extends Block {
 		}
 
 		// Render markers.
-		$markers = array_filter( $markers );
+		$markers = array_values( array_filter( $markers ) );
 
 		if ( $markers ) {
-			$output .= '<div data-markers="' . hp\esc_json( wp_json_encode( $markers ) ) . '" ' . hp\html_attributes( $this->attributes ) . '></div>';
+			$templates = '';
+
+			foreach ( $markers as $index => $marker ) {
+				$templates .= '<template>' . $marker['content'] . '</template>';
+
+				unset( $markers[ $index ]['content'] );
+			}
+
+			$output .= '<div data-markers="' . hp\esc_json( wp_json_encode( $markers ) ) . '" ' . hp\html_attributes( $this->attributes ) . '>' . $templates . '</div>';
 		}
 
 		return $output;

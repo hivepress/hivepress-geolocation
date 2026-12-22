@@ -274,7 +274,8 @@
 			var container = $(this),
 				height = container.width(),
 				maxZoom = container.data('max-zoom'),
-				markerIcon = container.data('marker');
+				markerIcon = container.data('marker'),
+				contents = container.children('template').remove();
 
 			// Set height
 			if (container.is('[data-height]')) {
@@ -314,7 +315,7 @@
 
 					var marker = new mapboxgl.Marker()
 						.setLngLat([data.longitude, data.latitude])
-						.setPopup(new mapboxgl.Popup().setHTML(data.content))
+						.setPopup(new mapboxgl.Popup().setHTML(contents.eq(index).html()))
 						.addTo(map);
 				});
 
@@ -373,7 +374,7 @@
 				// Add markers
 				$.each(container.data('markers'), function (index, data) {
 					var nextWindow = new google.maps.InfoWindow({
-						content: data.content,
+						content: contents.eq(index).html(),
 					}),
 						markerSettings = {
 							title: data.title,
