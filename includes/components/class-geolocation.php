@@ -70,11 +70,10 @@ final class Geolocation extends Component {
 			add_filter( 'hivepress/v1/templates/' . $model . 's_view_page', [ $this, 'alter_models_view_page' ], 10, 2 );
 		}
 
-		if ( is_admin() ) {
+		// Alter settings.
+		add_filter( 'hivepress/v1/settings', [ $this, 'alter_settings' ] );
 
-			// Alter settings.
-			add_filter( 'hivepress/v1/settings', [ $this, 'alter_settings' ] );
-		} else {
+		if ( ! is_admin() ) {
 
 			// Set related query.
 			add_action( 'hivepress/v1/models/listing/relate', [ $this, 'set_related_query' ], 10, 2 );
