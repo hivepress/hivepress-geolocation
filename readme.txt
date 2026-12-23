@@ -16,6 +16,13 @@ HivePress Geolocation is an extension for [HivePress](https://wordpress.org/plug
 
 [Demo](https://listinghive.hivepress.io/) | [Docs](https://docs.hivepress.io/extensions/geolocation/) | [Support](https://community.hivepress.io/)
 
+== External services ==
+
+This plugin connects to these services only in the following cases:
+
+- **Google Maps Platform** – to display maps and search locations, only if it's selected as the map provider (default). [Terms of Service](https://cloud.google.com/maps-platform/terms), [Privacy Policy](https://policies.google.com/privacy)
+- **Mapbox** – to display maps and search locations, only if it's selected as the map provider. [Terms of Service](https://www.mapbox.com/legal/tos), [Privacy Policy](https://www.mapbox.com/legal/privacy)
+
 == Changelog ==
 
 [View changelog on GitHub.](https://github.com/hivepress/hivepress-geolocation/releases)
