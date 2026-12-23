@@ -407,22 +407,31 @@ final class Geolocation extends Component {
 		$request_url = null;
 
 		if ( 'mapbox' === $provider ) {
+			$api_key = get_option( 'hp_mapbox_secret_key' ) ? get_option( 'hp_mapbox_secret_key' ) : get_option( 'hp_mapbox_api_key' );
+
 			$request_url = 'https://api.mapbox.com/geocoding/v5/mapbox.places/' . rawurlencode( $longitude . ',' . $latitude ) . '.json?' . http_build_query(
 				[
-					'access_token' => get_option( 'hp_mapbox_secret_key' ) ? get_option( 'hp_mapbox_secret_key' ) : get_option( 'hp_mapbox_api_key' ),
+					'access_token' => $api_key,
 					'language'     => hivepress()->translator->get_language(),
 					'types'        => implode( ',', $this->get_region_types() ),
 				]
 			);
 		} else {
+			$api_key = get_option( 'hp_gmaps_secret_key' ) ? get_option( 'hp_gmaps_secret_key' ) : get_option( 'hp_gmaps_api_key' );
+
 			$request_url = 'https://maps.googleapis.com/maps/api/geocode/json?' . http_build_query(
 				[
 					'latlng'      => $latitude . ',' . $longitude,
-					'key'         => get_option( 'hp_gmaps_secret_key' ) ? get_option( 'hp_gmaps_secret_key' ) : get_option( 'hp_gmaps_api_key' ),
+					'key'         => $api_key,
 					'language'    => hivepress()->translator->get_language(),
 					'result_type' => implode( '|', $this->get_region_types() ),
 				]
 			);
+		}
+
+		// Check API key.
+		if ( ! $api_key ) {
+			return;
 		}
 
 		// Get API response.
@@ -484,7 +493,15 @@ final class Geolocation extends Component {
 				);
 
 				if ( is_wp_error( $region_args ) ) {
-					break;
+
+					// Get existing region.
+					$region_args = [
+						'term_id' => $region_args->get_error_data( 'term_exists' ),
+					];
+
+					if ( ! $region_args['term_id'] ) {
+						break;
+					}
 				}
 
 				update_term_meta( $region_args['term_id'], 'hp_code', $region_code );
