@@ -137,6 +137,34 @@
 				// Create Geocoder
 				var geocoder = new google.maps.Geocoder();
 
+				// Set address
+				var setAddress = function (components, id) {
+					var parts = [],
+						types = regionTypes;
+
+					// Set region
+					if (regionField.length) {
+						if (components[0].types.filter(value => types.includes(value)).length) {
+							regionField.val(id);
+						} else {
+							regionField.val('');
+						}
+					}
+
+					// Set address
+					if (container.data('scatter')) {
+						types.push('route');
+
+						$.each(components, function (index, component) {
+							if (component.types.filter(value => types.includes(value)).length) {
+								parts.push(component.longText || component.long_name);
+							}
+						});
+
+						field.val(parts.join(', '));
+					}
+				};
+
 				// Initialize Autocomplete
 				field.autocomplete({
 					source: async function (request, response) {
@@ -172,30 +200,7 @@
 						latitudeField.val(place.location.lat);
 						longitudeField.val(place.location.lng);
 
-						var parts = [],
-							types = regionTypes;
-
-						// Set region
-						if (regionField.length) {
-							if (place.addressComponents[0].types.filter(value => types.includes(value)).length) {
-								regionField.val(place.id);
-							} else {
-								regionField.val('');
-							}
-						}
-
-						// Set address
-						if (container.data('scatter')) {
-							types.push('route');
-
-							$.each(place.addressComponents, function (index, component) {
-								if (component.types.filter(value => types.includes(value)).length) {
-									parts.push(component.longText);
-								}
-							});
-
-							field.val(parts.join(', '));
-						}
+						setAddress(place.addressComponents, place.id);
 					},
 					open: function () {
 						var widget = $(this).autocomplete('widget');
@@ -236,6 +241,7 @@
 						if (typeof mapboxData !== 'undefined') {
 							geocoder.options.reverseGeocode = true;
 							geocoder.options.limit = 1;
+							geocoder.lastSelected = null;
 
 							geocoder.query(position.coords.latitude + ',' + position.coords.longitude);
 
@@ -246,7 +252,11 @@
 						} else {
 							geocoder.geocode({ location: { lat: position.coords.latitude, lng: position.coords.longitude } }, (results, status) => {
 								if (status === 'OK' && results.length) {
-									field.val(results[0].formatted_address).focus().autocomplete('search');
+									field.val(results[0].formatted_address);
+									latitudeField.val(position.coords.latitude);
+									longitudeField.val(position.coords.longitude);
+
+									setAddress(results[0].address_components, results[0].place_id);
 								}
 							});
 						}
@@ -264,7 +274,8 @@
 			var container = $(this),
 				height = container.width(),
 				maxZoom = container.data('max-zoom'),
-				markerIcon = container.data('marker');
+				markerIcon = container.data('marker'),
+				contents = container.children('template').remove();
 
 			// Set height
 			if (container.is('[data-height]')) {
@@ -304,7 +315,7 @@
 
 					var marker = new mapboxgl.Marker()
 						.setLngLat([data.longitude, data.latitude])
-						.setPopup(new mapboxgl.Popup().setHTML(data.content))
+						.setPopup(new mapboxgl.Popup().setHTML(contents.eq(index).html()))
 						.addTo(map);
 				});
 
@@ -363,7 +374,7 @@
 				// Add markers
 				$.each(container.data('markers'), function (index, data) {
 					var nextWindow = new google.maps.InfoWindow({
-						content: data.content,
+						content: contents.eq(index).html(),
 					}),
 						markerSettings = {
 							title: data.title,

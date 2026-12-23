@@ -49,7 +49,7 @@ return [
 					],
 
 					'geolocation_countries'        => [
-						'label'       => esc_html__( 'Countries', 'hivepress-geolocation' ),
+						'label'       => hivepress()->translator->get_string( 'countries' ),
 						'description' => esc_html__( 'Select countries to restrict the location of the search results.', 'hivepress-geolocation' ),
 						'type'        => 'select',
 						'options'     => 'countries',
